@@ -3,10 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Mis finanzas</title>
-  <meta name="theme-color" content="#1d4f91">
+  <title>Morlaco</title>
+  <meta name="theme-color" content="#0f1114">
+  <meta name="color-scheme" content="dark light">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Finanzas">
+  <meta name="apple-mobile-web-app-title" content="Morlaco">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="iconos/icono-192.png" type="image/png">
@@ -15,12 +16,26 @@
 </head>
 <body>
 
+  <!-- Íconos (se usan con <svg><use href="#i-..."/></svg>) -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-inicio" viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-lista" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+    <symbol id="i-mas" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-calendario" viewBox="0 0 24 24"><path d="M5 6h14a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zM4 10h16M8 3.5v4M16 3.5v4M9 14.5l2 2 4-4"/></symbol>
+    <symbol id="i-izq" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-der" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+    <symbol id="i-salir" viewBox="0 0 24 24"><path d="M14 4h4a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-4M10 8l-4 4 4 4M6 12h9"/></symbol>
+    <symbol id="i-camara" viewBox="0 0 24 24"><path d="M4 8a1 1 0 0 1 1-1h3l1.5-2h5L16 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM12 16a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="M15.5 7.5 8.6 14.4a1.8 1.8 0 0 0 2.5 2.5l7-7a3.5 3.5 0 0 0-5-5l-7 7a5.2 5.2 0 0 0 7.4 7.4l6.2-6.2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  </svg>
+
   <!-- ===== Pantalla de ingreso (solo la primera vez) ===== -->
   <section id="pantalla-login" class="login" hidden>
     <div class="login-caja">
-      <h1>Mis finanzas</h1>
+      <div class="logo logo-grande"><span class="moneda">$</span>morlaco</div>
       <p class="secundario">Ingresá los datos una sola vez: quedan guardados en este celular.</p>
-      <form id="form-login">
+      <form id="form-login" novalidate>
         <label>Dirección de la app (URL de Apps Script, termina en /exec)
           <input id="login-url" type="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
         </label>
@@ -36,87 +51,208 @@
   <!-- ===== App ===== -->
   <div id="app" hidden>
     <header class="cabecera">
-      <button id="mes-anterior" class="icono" aria-label="Mes anterior">‹</button>
-      <h1 id="mes-titulo">—</h1>
-      <button id="mes-siguiente" class="icono" aria-label="Mes siguiente">›</button>
-      <button id="boton-ajustes" class="icono chico" aria-label="Ajustes">⚙</button>
+      <div class="logo"><span class="moneda">$</span>morlaco</div>
+      <div class="selector-mes">
+        <button id="mes-anterior" class="icono" aria-label="Mes anterior"><svg><use href="#i-izq"/></svg></button>
+        <span id="mes-titulo">—</span>
+        <button id="mes-siguiente" class="icono" aria-label="Mes siguiente"><svg><use href="#i-der"/></svg></button>
+      </div>
+      <button id="boton-salir" class="icono" aria-label="Cerrar sesión"><svg><use href="#i-salir"/></svg></button>
     </header>
+    <div id="cargando" class="cargando" hidden><span></span></div>
 
     <main>
-      <p id="cargando" class="cargando" hidden>Cargando…</p>
-
-      <!-- Resumen -->
-      <section id="vista-resumen" class="vista">
-        <div class="tarjetas">
-          <div class="tarjeta"><span class="etiqueta">Ingresos</span><span id="t-ingresos" class="valor ingreso">—</span></div>
-          <div class="tarjeta"><span class="etiqueta">Gastos</span><span id="t-gastos" class="valor">—</span></div>
-          <div class="tarjeta ancha"><span class="etiqueta">Saldo</span><span id="t-saldo" class="valor grande">—</span></div>
-          <div class="tarjeta ancha"><span class="etiqueta">Gastos fijos</span><span id="t-fijos" class="valor">—</span></div>
+      <!-- ---------- INICIO ---------- -->
+      <section id="vista-inicio" class="vista">
+        <div class="tarjeta destacada">
+          <p class="etiqueta" id="t-saldo-titulo">Saldo del mes</p>
+          <p class="cifra-grande" id="t-saldo">$0</p>
+          <p class="secundario" id="t-proyectado" hidden></p>
+          <div class="dos-columnas">
+            <div><p class="etiqueta">Ingresos</p><p class="cifra positivo" id="t-ingresos">$0</p></div>
+            <div class="derecha"><p class="etiqueta">Gastos</p><p class="cifra" id="t-gastos">$0</p></div>
+          </div>
+          <p class="pie-tarjeta">Gastos fijos del mes: <b id="t-fijos">$0</b></p>
         </div>
-        <h2>Gastos por categoría</h2>
-        <div id="barras-gastos" class="barras"></div>
-        <h2>Ingresos por categoría</h2>
-        <div id="barras-ingresos" class="barras"></div>
+
+        <div id="bloque-proximos">
+          <div class="titulo-seccion"><h2>Próximos vencimientos</h2><button class="enlace" data-ir="apagar">Ver todo</button></div>
+          <div class="tarjeta lista-tarjeta" id="lista-proximos"></div>
+        </div>
+
+        <div class="titulo-seccion"><h2>Presupuestos</h2><button class="enlace" id="boton-editar-presupuestos">Editar</button></div>
+        <div class="tarjeta" id="lista-presupuestos"></div>
+
+        <div class="titulo-seccion"><h2>Gastos por categoría</h2></div>
+        <div class="tarjeta" id="barras-gastos"></div>
+
+        <div class="titulo-seccion"><h2>Ingresos por categoría</h2></div>
+        <div class="tarjeta" id="barras-ingresos"></div>
       </section>
 
-      <!-- Movimientos -->
+      <!-- ---------- MOVIMIENTOS ---------- -->
       <section id="vista-movimientos" class="vista" hidden>
         <div id="lista-movimientos"></div>
       </section>
 
-      <!-- Cargar / editar -->
+      <!-- ---------- CARGAR / EDITAR MOVIMIENTO ---------- -->
       <section id="vista-cargar" class="vista" hidden>
-        <h2 id="form-titulo">Nuevo movimiento</h2>
+        <h2 id="form-titulo" class="titulo-vista">Nuevo movimiento</h2>
+        <button type="button" id="boton-comprobante" class="boton secundario ancho">
+          <svg><use href="#i-camara"/></svg><span>Leer comprobante con IA</span>
+        </button>
+        <input id="input-comprobante" type="file" accept="image/*,application/pdf" hidden>
+        <div id="vista-previa" class="vista-previa" hidden></div>
+        <p id="estado-ia" class="estado-ia" role="status"></p>
 
-        <div class="comprobante">
-          <button type="button" id="boton-comprobante" class="boton">📷 Leer comprobante con IA</button>
-          <input id="input-comprobante" type="file" accept="image/*,application/pdf" hidden>
-          <div id="vista-previa" class="vista-previa" hidden></div>
-          <p id="estado-ia" class="secundario" role="status"></p>
-        </div>
-
-        <form id="form-mov" novalidate>
+        <form id="form-mov" class="formulario" novalidate>
           <div class="segmentado" role="radiogroup" aria-label="Tipo">
             <label><input type="radio" name="tipo" value="gasto" checked><span>Gasto</span></label>
             <label><input type="radio" name="tipo" value="ingreso"><span>Ingreso</span></label>
           </div>
           <label>Monto
-            <input id="f-monto" inputmode="decimal" placeholder="12.500,50" required autocomplete="off">
+            <input id="f-monto" inputmode="decimal" autocomplete="off" placeholder="12.500,50" class="campo-monto">
           </label>
           <label>Fecha
-            <input id="f-fecha" type="date" required>
+            <input id="f-fecha" type="date">
           </label>
           <label>Descripción / comercio
-            <input id="f-descripcion" maxlength="200" placeholder="kiosco, Coto, alquiler…" autocomplete="off">
+            <input id="f-descripcion" maxlength="200" placeholder="kiosco, Coto, alquiler…">
           </label>
-          <label>Categoría
-            <select id="f-categoria"></select>
-          </label>
-          <label>Medio de pago
-            <select id="f-medio"></select>
-          </label>
+          <div class="fila-campos">
+            <label>Categoría <select id="f-categoria"></select></label>
+            <label>Medio de pago <select id="f-medio"></select></label>
+          </div>
           <label class="casilla" id="fila-fijo">
-            <input id="f-fijo" type="checkbox"> Gasto fijo
+            <input id="f-fijo" type="checkbox"> <span>Es un gasto fijo</span>
           </label>
-          <p id="link-comprobante" hidden></p>
+          <p id="link-comprobante" class="link-archivo" hidden></p>
           <p id="form-error" class="error" role="alert"></p>
-          <div class="acciones">
-            <button type="submit" id="boton-guardar" class="boton primario">Guardar</button>
-            <button type="button" id="boton-cancelar" class="boton" hidden>Cancelar</button>
+          <button type="submit" id="boton-guardar" class="boton primario">Guardar</button>
+          <div class="botones-fila">
+            <button type="button" id="boton-cancelar" class="boton secundario" hidden>Cancelar</button>
             <button type="button" id="boton-borrar" class="boton peligro" hidden>Borrar</button>
           </div>
         </form>
       </section>
+
+      <!-- ---------- A PAGAR ---------- -->
+      <section id="vista-apagar" class="vista" hidden>
+        <div class="tarjeta destacada">
+          <p class="etiqueta" id="t-falta-titulo">Falta pagar</p>
+          <p class="cifra-grande" id="t-falta">$0</p>
+          <p class="secundario" id="t-falta-detalle"></p>
+        </div>
+        <div class="botones-fila">
+          <button type="button" class="boton secundario" id="boton-subir-factura"><svg><use href="#i-camara"/></svg><span>Subir factura</span></button>
+          <button type="button" class="boton secundario" id="boton-nuevo-pago"><svg><use href="#i-mas"/></svg><span>Pago a mano</span></button>
+        </div>
+        <input id="input-factura" type="file" accept="image/*,application/pdf" hidden>
+        <p id="estado-factura" class="estado-ia" role="status"></p>
+        <div class="tarjeta lista-tarjeta" id="lista-pagos"></div>
+
+        <div class="titulo-seccion"><h2>Tus gastos fijos</h2><button class="enlace" id="boton-nuevo-fijo">+ Agregar</button></div>
+        <p class="ayuda">Cargalos una vez: cada mes se crean solos en esta lista y el bot te avisa antes de que venzan.</p>
+        <div class="tarjeta lista-tarjeta" id="lista-fijos"></div>
+      </section>
+
+      <!-- ---------- CONFIRMAR UN PAGO ---------- -->
+      <section id="vista-pagar" class="vista" hidden>
+        <button type="button" class="volver" data-volver="apagar"><svg><use href="#i-izq"/></svg>A pagar</button>
+        <h2 class="titulo-vista" id="pagar-titulo">Pagar</h2>
+        <p class="secundario" id="pagar-detalle"></p>
+        <p class="link-archivo" id="pagar-factura" hidden></p>
+        <form id="form-pagar" class="formulario" novalidate>
+          <label>Monto que pagaste
+            <input id="p-monto" inputmode="decimal" autocomplete="off" class="campo-monto">
+          </label>
+          <div class="fila-campos">
+            <label>Fecha de pago <input id="p-fecha" type="date"></label>
+            <label>Medio de pago <select id="p-medio"></select></label>
+          </div>
+          <p id="pagar-error" class="error" role="alert"></p>
+          <button type="submit" class="boton primario" id="boton-confirmar-pago"><svg><use href="#i-check"/></svg><span>Confirmar pago</span></button>
+          <button type="button" class="boton secundario" id="boton-editar-pago">Editar o borrar este pago</button>
+        </form>
+      </section>
+
+      <!-- ---------- NUEVO / EDITAR PAGO (factura) ---------- -->
+      <section id="vista-pago" class="vista" hidden>
+        <button type="button" class="volver" data-volver="apagar"><svg><use href="#i-izq"/></svg>A pagar</button>
+        <h2 class="titulo-vista" id="pago-titulo">Nuevo pago</h2>
+        <div id="pago-previa" class="vista-previa" hidden></div>
+        <form id="form-pago" class="formulario" novalidate>
+          <label>Nombre
+            <input id="g-nombre" maxlength="60" placeholder="Edenor, Internet, Expensas…">
+          </label>
+          <div class="fila-campos">
+            <label>Monto <input id="g-monto" inputmode="decimal" autocomplete="off" placeholder="45.500"></label>
+            <label>Vence <input id="g-vencimiento" type="date"></label>
+          </div>
+          <div class="fila-campos">
+            <label>Categoría <select id="g-categoria"></select></label>
+            <label>Gasto fijo <select id="g-fijo"></select></label>
+          </div>
+          <button type="button" class="boton secundario ancho" id="boton-adjuntar-factura">
+            <svg><use href="#i-clip"/></svg><span>Adjuntar factura</span>
+          </button>
+          <p class="link-archivo" id="pago-link" hidden></p>
+          <p id="pago-error" class="error" role="alert"></p>
+          <button type="submit" class="boton primario" id="boton-guardar-pago">Guardar</button>
+          <div class="botones-fila">
+            <button type="button" class="boton secundario" id="boton-despagar" hidden>Marcar como pendiente</button>
+            <button type="button" class="boton peligro" id="boton-borrar-pago" hidden>Borrar</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- ---------- NUEVO / EDITAR GASTO FIJO ---------- -->
+      <section id="vista-fijo" class="vista" hidden>
+        <button type="button" class="volver" data-volver="apagar"><svg><use href="#i-izq"/></svg>A pagar</button>
+        <h2 class="titulo-vista" id="fijo-titulo">Nuevo gasto fijo</h2>
+        <form id="form-fijo" class="formulario" novalidate>
+          <label>Nombre
+            <input id="x-nombre" maxlength="60" placeholder="Alquiler, Edenor, Internet…">
+          </label>
+          <div class="fila-campos">
+            <label>Vence el día <input id="x-dia" type="number" inputmode="numeric" min="1" max="31" placeholder="10"></label>
+            <label>Monto estimado <input id="x-monto" inputmode="decimal" autocomplete="off" placeholder="opcional"></label>
+          </div>
+          <div class="fila-campos">
+            <label>Categoría <select id="x-categoria"></select></label>
+            <label>Medio de pago <select id="x-medio"></select></label>
+          </div>
+          <label><span>Palabras para reconocer la factura <span class="opcional">(opcional)</span></span>
+            <input id="x-claves" maxlength="200" placeholder="edenor, luz">
+          </label>
+          <p class="ayuda">Si el monto cambia cada mes, dejalo vacío: lo completa la factura.</p>
+          <p id="fijo-error" class="error" role="alert"></p>
+          <button type="submit" class="boton primario" id="boton-guardar-fijo">Guardar</button>
+          <button type="button" class="boton peligro" id="boton-borrar-fijo" hidden>Borrar gasto fijo</button>
+        </form>
+      </section>
+
+      <!-- ---------- PRESUPUESTOS ---------- -->
+      <section id="vista-presupuestos" class="vista" hidden>
+        <button type="button" class="volver" data-volver="inicio"><svg><use href="#i-izq"/></svg>Inicio</button>
+        <h2 class="titulo-vista">Presupuestos mensuales</h2>
+        <p class="ayuda">Poné un tope por categoría. Te aviso por Telegram al llegar al 80% y si te pasás. Dejalo vacío para no usar tope.</p>
+        <form id="form-presupuestos" class="formulario" novalidate>
+          <div id="lista-editar-presupuestos" class="tarjeta lista-tarjeta"></div>
+          <p id="presupuestos-error" class="error" role="alert"></p>
+          <button type="submit" class="boton primario" id="boton-guardar-presupuestos">Guardar</button>
+        </form>
+      </section>
     </main>
 
-    <nav class="pestanas">
-      <button data-vista="resumen" class="activa">📊<span>Resumen</span></button>
-      <button data-vista="movimientos">📋<span>Movimientos</span></button>
-      <button data-vista="cargar">➕<span>Cargar</span></button>
+    <nav class="pestanas" aria-label="Secciones">
+      <button data-vista="inicio" class="activa"><svg><use href="#i-inicio"/></svg><span>Inicio</span></button>
+      <button data-vista="movimientos"><svg><use href="#i-lista"/></svg><span>Movimientos</span></button>
+      <button data-vista="cargar" class="pestana-cargar"><svg><use href="#i-mas"/></svg><span>Cargar</span></button>
+      <button data-vista="apagar"><svg><use href="#i-calendario"/></svg><span>A pagar</span><b id="globo-pendientes" class="globo" hidden></b></button>
     </nav>
+    <div id="aviso" class="aviso" role="status" hidden></div>
   </div>
-
-  <div id="aviso" class="aviso" role="status" hidden></div>
 
   <script src="app.js"></script>
 </body>

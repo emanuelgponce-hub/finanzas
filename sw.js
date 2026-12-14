@@ -3,7 +3,7 @@
  * para que abra rápido y aunque no haya señal. Los datos siempre se piden en vivo.
  * Si cambiás algún archivo de la app, subí el número de VERSION para que se actualice.
  */
-const VERSION = 'finanzas-v1';
+const VERSION = 'morlaco-v1';
 const ARCHIVOS = [
   './',
   'index.html',
