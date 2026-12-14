@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mis finanzas</title>
+  <meta name="theme-color" content="#1d4f91">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Finanzas">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="iconos/icono-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+  <link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+
+  <!-- ===== Pantalla de ingreso (solo la primera vez) ===== -->
+  <section id="pantalla-login" class="login" hidden>
+    <div class="login-caja">
+      <h1>Mis finanzas</h1>
+      <p class="secundario">Ingresá los datos una sola vez: quedan guardados en este celular.</p>
+      <form id="form-login">
+        <label>Dirección de la app (URL de Apps Script, termina en /exec)
+          <input id="login-url" type="url" required placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+        </label>
+        <label>Clave
+          <input id="login-clave" type="password" required autocomplete="current-password">
+        </label>
+        <button type="submit" class="boton primario">Entrar</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===== App ===== -->
+  <div id="app" hidden>
+    <header class="cabecera">
+      <button id="mes-anterior" class="icono" aria-label="Mes anterior">‹</button>
+      <h1 id="mes-titulo">—</h1>
+      <button id="mes-siguiente" class="icono" aria-label="Mes siguiente">›</button>
+      <button id="boton-ajustes" class="icono chico" aria-label="Ajustes">⚙</button>
+    </header>
+
+    <main>
+      <p id="cargando" class="cargando" hidden>Cargando…</p>
+
+      <!-- Resumen -->
+      <section id="vista-resumen" class="vista">
+        <div class="tarjetas">
+          <div class="tarjeta"><span class="etiqueta">Ingresos</span><span id="t-ingresos" class="valor ingreso">—</span></div>
+          <div class="tarjeta"><span class="etiqueta">Gastos</span><span id="t-gastos" class="valor">—</span></div>
+          <div class="tarjeta ancha"><span class="etiqueta">Saldo</span><span id="t-saldo" class="valor grande">—</span></div>
+          <div class="tarjeta ancha"><span class="etiqueta">Gastos fijos</span><span id="t-fijos" class="valor">—</span></div>
+        </div>
+        <h2>Gastos por categoría</h2>
+        <div id="barras-gastos" class="barras"></div>
+        <h2>Ingresos por categoría</h2>
+        <div id="barras-ingresos" class="barras"></div>
+      </section>
+
+      <!-- Movimientos -->
+      <section id="vista-movimientos" class="vista" hidden>
+        <div id="lista-movimientos"></div>
+      </section>
+
+      <!-- Cargar / editar -->
+      <section id="vista-cargar" class="vista" hidden>
+        <h2 id="form-titulo">Nuevo movimiento</h2>
+
+        <div class="comprobante">
+          <button type="button" id="boton-comprobante" class="boton">📷 Leer comprobante con IA</button>
+          <input id="input-comprobante" type="file" accept="image/*,application/pdf" hidden>
+          <div id="vista-previa" class="vista-previa" hidden></div>
+          <p id="estado-ia" class="secundario" role="status"></p>
+        </div>
+
+        <form id="form-mov" novalidate>
+          <div class="segmentado" role="radiogroup" aria-label="Tipo">
+            <label><input type="radio" name="tipo" value="gasto" checked><span>Gasto</span></label>
+            <label><input type="radio" name="tipo" value="ingreso"><span>Ingreso</span></label>
+          </div>
+          <label>Monto
+            <input id="f-monto" inputmode="decimal" placeholder="12.500,50" required autocomplete="off">
+          </label>
+          <label>Fecha
+            <input id="f-fecha" type="date" required>
+          </label>
+          <label>Descripción / comercio
+            <input id="f-descripcion" maxlength="200" placeholder="kiosco, Coto, alquiler…" autocomplete="off">
+          </label>
+          <label>Categoría
+            <select id="f-categoria"></select>
+          </label>
+          <label>Medio de pago
+            <select id="f-medio"></select>
+          </label>
+          <label class="casilla" id="fila-fijo">
+            <input id="f-fijo" type="checkbox"> Gasto fijo
+          </label>
+          <p id="link-comprobante" hidden></p>
+          <p id="form-error" class="error" role="alert"></p>
+          <div class="acciones">
+            <button type="submit" id="boton-guardar" class="boton primario">Guardar</button>
+            <button type="button" id="boton-cancelar" class="boton" hidden>Cancelar</button>
+            <button type="button" id="boton-borrar" class="boton peligro" hidden>Borrar</button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <nav class="pestanas">
+      <button data-vista="resumen" class="activa">📊<span>Resumen</span></button>
+      <button data-vista="movimientos">📋<span>Movimientos</span></button>
+      <button data-vista="cargar">➕<span>Cargar</span></button>
+    </nav>
+  </div>
+
+  <div id="aviso" class="aviso" role="status" hidden></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
