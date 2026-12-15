@@ -9,13 +9,16 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
   'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
-// Ícono de cada categoría (las que agregues en la planilla usan 🏷️).
-const ICONOS = {
-  supermercado: '🛒', comida: '🍔', 'transporte/nafta': '⛽', transporte: '🚗', nafta: '⛽',
-  servicios: '💡', alquiler: '🏠', expensas: '🏢', padel: '🎾', aldrive: '🎾', salud: '💊', ocio: '🎬',
-  otros: '📦', academia: '🎓', 'ventas aldrive': '💼', disenos: '🎨', ropa: '👕', educacion: '📚',
-  mascotas: '🐾', regalos: '🎁', viajes: '✈️', impuestos: '🧾', tarjeta: '💳', internet: '📶', celular: '📱',
-};
+// Ícono de cada categoría: se busca por palabras del nombre (las que agregues en la planilla usan una etiqueta).
+// El orden importa: "Perros Comida" tiene que ganarle a "comida".
+const ICONOS = [
+  [/perro.*comida|comida.*perro|alimento/, 'plato'], [/vete|perro|mascota/, 'huella'],
+  [/super/, 'carrito'], [/comida casa/, 'olla'], [/comida|almuerzo|vianda|resto/, 'cubiertos'],
+  [/transporte|nafta|auto|sube/, 'auto'], [/servicio|luz|internet|celular/, 'rayo'], [/alquiler|expensa/, 'casa'],
+  [/padel/, 'paleta'], [/ioma|obra social|prepaga/, 'escudo'], [/salud|farmacia|medic/, 'salud'],
+  [/prestamo|credito|cuota/, 'banco'], [/ocio|salida|cine/, 'ticket'], [/sueldo|hcdn/, 'maletin'],
+  [/predio/, 'cancha'], [/clase|academia|curso/, 'birrete'], [/venta|tienda/, 'bolsa'], [/aldrive/, 'tendencia'],
+];
 
 const estado = {
   mes: null,          // "AAAA-MM"
@@ -26,6 +29,7 @@ const estado = {
   pago: null,         // pago que se está pagando o editando
   archivoPago: null,  // factura elegida para un pago
   fijo: null,         // gasto fijo que se está editando
+  categoria: null,    // { tipo, nombre } de la pantalla de categoría
 };
 
 const $ = (id) => document.getElementById(id);
@@ -83,17 +87,71 @@ function diasHasta(iso) {
   return Math.round((aFecha(iso) - aFecha(hoyBA())) / 86400000);
 }
 
+/** "2026-12-04" → "04/12" (con el año si no es el año actual: "04/01/2027") */
 function fechaCorta(iso) {
-  const [, m, d] = iso.split('-');
-  return d + '/' + m;
+  const [a, m, d] = iso.split('-');
+  return d + '/' + m + (a !== hoyBA().slice(0, 4) ? '/' + a : '');
 }
 
 function normalizar(s) {
   return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
-function iconoDe(categoria) {
-  return ICONOS[normalizar(categoria)] || '🏷️';
+function nombreIcono(categoria, tipo) {
+  const n = normalizar(categoria);
+  const hallado = ICONOS.find(([re]) => re.test(n));
+  if (hallado) return hallado[1];
+  if (n === 'otros') return tipo === 'ingreso' ? 'monedas' : 'caja';
+  return 'etiqueta';
+}
+
+/** Cuadradito con el ícono de la categoría. */
+function avatar(categoria, tipo, clase) {
+  const caja = crear('span', (clase || 'avatar') + (tipo === 'ingreso' ? ' ingreso' : ''));
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', '#c-' + nombreIcono(categoria, tipo));
+  svg.appendChild(use);
+  svg.setAttribute('aria-hidden', 'true');
+  caja.appendChild(svg);
+  return caja;
+}
+
+/** Variación porcentual contra el mes anterior: null si no hay con qué comparar. */
+function variacion(actual, anterior) {
+  if (!anterior || anterior <= 0) return null;
+  return Math.round((actual - anterior) * 100 / anterior);
+}
+
+/** Pastillita "↑ 25%". En gastos subir es malo (rojo); en ingresos, bueno (verde). */
+function pastillaVariacion(v, tipo) {
+  if (v === null) return null;
+  const sube = v > 0;
+  const malo = tipo === 'ingreso' ? !sube : sube;
+  const el = crear('span', 'variacion ' + (v === 0 ? 'igual' : malo ? 'malo' : 'bueno'),
+    v === 0 ? '= igual' : (sube ? '↑ ' : '↓ ') + Math.abs(v) + '%');
+  el.title = 'Comparado con ' + textoComparacion();
+  return el;
+}
+
+/** "a esta altura de noviembre" (mes actual) o "noviembre" (meses que ya terminaron). */
+function textoComparacion() {
+  const c = estado.datos.comparacion;
+  const mes = MESES[Number(c.mesAnterior.slice(5)) - 1];
+  return c.parcial ? 'a esta altura de ' + mes : mes;
+}
+
+/** Escribe en el elemento "↑ 18% más que a esta altura de noviembre" (o lo oculta). */
+function lineaComparacion(el, actual, anterior, tipo) {
+  const v = estado.datos.comparacion ? variacion(actual, anterior) : null;
+  el.hidden = v === null;
+  if (v === null) return;
+  const sube = v > 0;
+  const malo = tipo === 'ingreso' ? !sube : sube;
+  el.className = 'comparacion ' + (v === 0 ? 'igual' : malo ? 'malo' : 'bueno');
+  el.textContent = v === 0
+    ? '= Igual que ' + textoComparacion()
+    : (sube ? '↑ ' : '↓ ') + Math.abs(v) + '% ' + (sube ? 'más' : 'menos') + ' que ' + textoComparacion();
 }
 
 function crear(etiqueta, clase, texto) {
@@ -263,10 +321,11 @@ function dibujarTodo() {
   dibujarMovimientos();
   dibujarAPagar();
   llenarSelects();
+  if (estado.vista === 'categoria') dibujarCategoria();
 }
 
-const VISTAS = ['inicio', 'movimientos', 'cargar', 'apagar', 'pagar', 'pago', 'fijo', 'presupuestos'];
-const PESTANA_DE = { pagar: 'apagar', pago: 'apagar', fijo: 'apagar', presupuestos: 'inicio' };
+const VISTAS = ['inicio', 'movimientos', 'cargar', 'apagar', 'pagar', 'pago', 'fijo', 'presupuestos', 'categoria'];
+const PESTANA_DE = { pagar: 'apagar', pago: 'apagar', fijo: 'apagar', presupuestos: 'inicio', categoria: 'inicio' };
 
 function mostrarVista(nombre) {
   estado.vista = nombre;
@@ -305,9 +364,13 @@ function dibujarInicio() {
   $('t-saldo-titulo').textContent = 'Saldo de ' + MESES[Number(estado.mes.slice(5)) - 1];
   $('t-saldo').textContent = formatoPesos(r.saldo);
   $('t-saldo').classList.toggle('negativo', r.saldo < 0);
-  $('t-ingresos').textContent = '+' + formatoPesos(r.ingresos);
-  $('t-gastos').textContent = '−' + formatoPesos(r.gastos).replace('−', '');
+  $('t-ingresos').textContent = (r.ingresos ? '+' : '') + formatoPesos(r.ingresos);
+  $('t-gastos').textContent = (r.gastos ? '−' : '') + formatoPesos(r.gastos).replace('−', '');
   $('t-fijos').textContent = formatoPesos(r.fijos);
+  $('t-fijos-detalle').textContent = r.fijosPendiente
+    ? 'Pagado ' + formatoPesos(r.fijosPagado) + ' · falta ' + formatoPesos(r.fijosPendiente) : '';
+  const c = d.comparacion;
+  lineaComparacion($('t-comparacion'), c ? c.actual.gastos : 0, c ? c.anterior.gastos : 0, 'gasto');
   const proyectado = $('t-proyectado');
   proyectado.hidden = !r.pendiente;
   if (r.pendiente) {
@@ -323,8 +386,8 @@ function dibujarInicio() {
   proximos.forEach((p) => lp.appendChild(itemPago(p, true)));
 
   dibujarPresupuestos();
-  dibujarBarras($('barras-gastos'), r.gastosPorCategoria, r.gastos, 'No hay gastos este mes.');
-  dibujarBarras($('barras-ingresos'), r.ingresosPorCategoria, r.ingresos, 'No hay ingresos este mes.');
+  dibujarBarras($('barras-gastos'), r.gastosPorCategoria, r.gastos, 'No hay gastos este mes.', 'gasto');
+  dibujarBarras($('barras-ingresos'), r.ingresosPorCategoria, r.ingresos, 'No hay ingresos este mes.', 'ingreso');
 }
 
 function dibujarPresupuestos() {
@@ -346,28 +409,36 @@ function dibujarPresupuestos() {
     .map((c) => ({ c: c, usado: gastado[c.categoria] || 0 }))
     .sort((x, y) => y.usado / y.c.presupuesto - x.usado / x.c.presupuesto)
     .forEach(({ c, usado }) => {
-      const pct = usado / c.presupuesto;
-      const fila = crear('div', 'fila-barra');
-      fila.appendChild(crear('span', 'emoji', iconoDe(c.categoria)));
-      fila.appendChild(crear('span', 'nombre', c.categoria));
-      const monto = crear('span', 'monto', formatoPesos(usado));
-      monto.appendChild(crear('span', 'porcentaje', 'de ' + formatoPesos(c.presupuesto)));
-      fila.appendChild(monto);
-      const pista = crear('div', 'pista');
-      const relleno = crear('div', 'relleno' + (pct > 1 ? ' rojo' : pct >= 0.8 ? ' ambar' : ''));
-      relleno.style.width = Math.min(100, pct * 100) + '%';
-      pista.appendChild(relleno);
-      fila.appendChild(pista);
-      const resto = pct > 1
-        ? crear('span', 'resto rojo', 'Te pasaste ' + formatoPesos(usado - c.presupuesto))
-        : crear('span', 'resto', 'Te quedan ' + formatoPesos(c.presupuesto - usado) + ' · ' + Math.round(pct * 100) + '%');
-      fila.appendChild(resto);
+      const fila = filaPresupuesto(c, usado, c.categoria);
+      fila.classList.add('tocable');
+      fila.addEventListener('click', () => abrirCategoria('gasto', c.categoria));
       caja.appendChild(fila);
     });
 }
 
-/** Barras horizontales: una fila por categoría, de mayor a menor. */
-function dibujarBarras(contenedor, mapa, total, textoVacio) {
+/** Barra de presupuesto: "$X de $Y" + "Te quedan…" / "Te pasaste…". */
+function filaPresupuesto(c, usado, titulo, soloTitulo) {
+  const pct = usado / c.presupuesto;
+  const fila = crear('div', 'fila-barra' + (soloTitulo ? ' solo-titulo' : ''));
+  if (!soloTitulo) fila.appendChild(avatar(c.categoria, 'gasto', 'mini'));
+  fila.appendChild(crear('span', 'nombre', titulo));
+  const monto = crear('span', 'monto', soloTitulo ? Math.round(pct * 100) + '%' : formatoPesos(usado));
+  if (!soloTitulo) monto.appendChild(crear('span', 'porcentaje', 'de ' + formatoPesos(c.presupuesto)));
+  fila.appendChild(monto);
+  const pista = crear('div', 'pista');
+  const relleno = crear('div', 'relleno' + (pct > 1 ? ' rojo' : pct >= 0.8 ? ' ambar' : ''));
+  relleno.style.width = Math.min(100, pct * 100) + '%';
+  pista.appendChild(relleno);
+  fila.appendChild(pista);
+  const resto = pct > 1
+    ? crear('span', 'resto rojo', 'Te pasaste ' + formatoPesos(usado - c.presupuesto))
+    : crear('span', 'resto', 'Te quedan ' + formatoPesos(c.presupuesto - usado) + ' · ' + Math.round(pct * 100) + '%');
+  fila.appendChild(resto);
+  return fila;
+}
+
+/** Barras horizontales: una fila por categoría, de mayor a menor. Cada fila abre su categoría. */
+function dibujarBarras(contenedor, mapa, total, textoVacio, tipo) {
   contenedor.replaceChildren();
   const items = Object.keys(mapa).sort((a, b) => mapa[b] - mapa[a]);
   if (!items.length) {
@@ -378,13 +449,20 @@ function dibujarBarras(contenedor, mapa, total, textoVacio) {
   items.forEach((cat) => {
     const valor = mapa[cat];
     const pct = total ? Math.round(valor * 100 / total) : 0;
-    const fila = crear('div', 'fila-barra');
+    const fila = crear('button', 'fila-barra tocable');
+    fila.type = 'button';
     fila.title = cat + ': ' + formatoPesos(valor) + ' (' + pct + '% del total)';
-    fila.appendChild(crear('span', 'emoji', iconoDe(cat)));
+    fila.appendChild(avatar(cat, tipo, 'mini'));
     fila.appendChild(crear('span', 'nombre', cat));
-    const monto = crear('span', 'monto', formatoPesos(valor));
+    const monto = crear('span', 'monto');
+    const c = estado.datos.comparacion;
+    const porCat = tipo === 'ingreso' ? 'ingresosPorCategoria' : 'gastosPorCategoria';
+    const v = c ? pastillaVariacion(variacion(c.actual[porCat][cat] || 0, c.anterior[porCat][cat] || 0), tipo) : null;
+    if (v) monto.appendChild(v);
+    monto.appendChild(document.createTextNode(formatoPesos(valor)));
     monto.appendChild(crear('span', 'porcentaje', pct + '%'));
     fila.appendChild(monto);
+    fila.addEventListener('click', () => abrirCategoria(tipo, cat));
     const pista = crear('div', 'pista');
     const relleno = crear('div', 'relleno');
     relleno.style.width = (valor * 100 / maximo) + '%';
@@ -399,32 +477,42 @@ function dibujarBarras(contenedor, mapa, total, textoVacio) {
 // ============================================================
 
 function dibujarMovimientos() {
-  const lista = $('lista-movimientos');
+  dibujarListaMovimientos($('lista-movimientos'), estado.datos.movimientos,
+    'No hay movimientos en ' + nombreMes(estado.mes) + '. Cargá uno con el botón +.', true);
+}
+
+/** Lista de movimientos agrupados por día, con el total de cada día. */
+function dibujarListaMovimientos(lista, movs, textoVacio, conCategoria) {
   lista.replaceChildren();
-  const movs = estado.datos.movimientos;
   if (!movs.length) {
     const t = crear('div', 'tarjeta');
-    t.appendChild(crear('p', 'vacio', 'No hay movimientos en ' + nombreMes(estado.mes) + '. Cargá uno con el botón +.'));
+    t.appendChild(crear('p', 'vacio', textoVacio));
     lista.appendChild(t);
     return;
   }
+  const totales = {};
+  movs.forEach((m) => { totales[m.fecha] = (totales[m.fecha] || 0) + (m.tipo === 'ingreso' ? m.monto : -m.monto); });
   let dia = '';
   let tarjeta = null;
   movs.forEach((m) => {
     if (m.fecha !== dia) {
       dia = m.fecha;
       const f = aFecha(m.fecha);
-      lista.appendChild(crear('h3', 'dia', DIAS[f.getDay()] + ' ' + fechaCorta(m.fecha)));
+      const cab = crear('h3', 'dia');
+      cab.appendChild(crear('span', '', DIAS[f.getDay()] + ' ' + fechaCorta(m.fecha)));
+      const t = totales[m.fecha];
+      cab.appendChild(crear('span', 'total-dia' + (t > 0 ? ' ingreso' : ''), (t > 0 ? '+' : '') + formatoPesos(t)));
+      lista.appendChild(cab);
       tarjeta = crear('div', 'tarjeta lista-tarjeta');
       lista.appendChild(tarjeta);
     }
     const boton = crear('button', 'item');
     boton.type = 'button';
-    boton.appendChild(crear('span', 'avatar', iconoDe(m.categoria)));
+    boton.appendChild(avatar(m.categoria, m.tipo));
     const info = crear('div', 'info');
     info.appendChild(crear('div', 'titulo', m.descripcion || m.categoria));
-    const partes = [m.categoria, m.medio];
-    if (m.fijo) partes.push('fijo');
+    const partes = conCategoria ? [m.categoria, m.medio] : [m.medio];
+    if (m.fijo) partes.push('↻ fijo');
     if (m.comprobante) partes.push('📎');
     info.appendChild(crear('div', 'detalle', partes.join(' · ')));
     boton.appendChild(info);
@@ -470,20 +558,63 @@ function llenarSelects() {
 function llenarCategorias(elegida) {
   if (!estado.datos) return;
   const sel = $('f-categoria');
-  opciones(sel, categoriasDe(tipoElegido()), elegida || sel.value || undefined);
+  const lista = categoriasDe(tipoElegido());
+  // Si la elegida no existe para este tipo (ej. se borró), se usa la primera.
+  opciones(sel, lista, lista.includes(elegida) ? elegida : lista.includes(sel.value) ? sel.value : lista[0]);
   if (!sel.value) sel.selectedIndex = 0;
   $('fila-fijo').hidden = tipoElegido() !== 'gasto';
+  llenarComercios();
 }
 
-function fijoPorDefecto() {
-  const c = estado.datos.categorias.find((x) => x.tipo === tipoElegido() && x.categoria === $('f-categoria').value);
-  $('f-fijo').checked = tipoElegido() === 'gasto' && !!(c && c.fijo);
+// --- Lo último que usaste y lo que ya cargaste antes ---
+
+function ultimo(clave) { return localStorage.getItem('morlaco_' + clave + '_' + tipoElegido()) || ''; }
+
+function recordarUltimo(mov) {
+  localStorage.setItem('morlaco_cat_' + mov.tipo, mov.categoria);
+  localStorage.setItem('morlaco_medio_' + mov.tipo, mov.medio);
+}
+
+/** Pone la categoría y el medio que usaste la última vez (para este tipo). */
+function usarUltimos() {
+  const cats = categoriasDe(tipoElegido());
+  llenarCategorias(cats.includes(ultimo('cat')) ? ultimo('cat') : cats[0]);
+  const medio = ultimo('medio');
+  $('f-medio').value = estado.datos.medios.includes(medio) ? medio
+    : tipoElegido() === 'ingreso' ? 'Transferencia' : estado.datos.medios[0];
+}
+
+function llenarComercios() {
+  const dl = $('lista-comercios');
+  dl.replaceChildren();
+  (estado.datos.comercios || []).filter((c) => c.t === tipoElegido())
+    .forEach((c) => dl.appendChild(new Option(c.d)));
+}
+
+/** Si el comercio ya lo cargaste antes, sugiere su categoría y medio de pago. */
+function sugerirPorComercio() {
+  const caja = $('sugerencia');
+  caja.hidden = true;
+  if (estado.editando) return;
+  const n = normalizar($('f-descripcion').value).trim();
+  if (!n) return;
+  const c = (estado.datos.comercios || []).find((x) => x.t === tipoElegido() && normalizar(x.d) === n);
+  if (!c || !categoriasDe(tipoElegido()).includes(c.c)) return;
+  llenarCategorias(c.c);
+  if (estado.datos.medios.includes(c.m)) $('f-medio').value = c.m;
+  caja.textContent = '✨ Como la última vez: ' + c.c + (c.m ? ' · ' + c.m : '');
+  caja.hidden = false;
 }
 
 document.querySelectorAll('input[name="tipo"]').forEach((r) => {
-  r.addEventListener('change', () => { llenarCategorias(categoriasDe(tipoElegido())[0]); fijoPorDefecto(); });
+  r.addEventListener('change', () => {
+    usarUltimos();
+    $('f-fijo').checked = false;
+    sugerirPorComercio();
+  });
 });
-$('f-categoria').addEventListener('change', fijoPorDefecto);
+$('f-descripcion').addEventListener('input', sugerirPorComercio);
+$('f-descripcion').addEventListener('change', sugerirPorComercio);
 
 /** Deja el formulario listo: vacío (mov = null) o con un movimiento para editar. */
 function prepararFormulario(mov) {
@@ -499,6 +630,8 @@ function prepararFormulario(mov) {
   $('form-titulo').textContent = mov ? 'Editar movimiento' : 'Nuevo movimiento';
   $('boton-borrar').hidden = !mov;
   $('boton-cancelar').hidden = !mov;
+  $('boton-guardar-otro').hidden = !!mov;
+  $('sugerencia').hidden = true;
   $('boton-comprobante').querySelector('span').textContent = mov && mov.comprobante
     ? 'Reemplazar comprobante' : 'Leer comprobante con IA';
 
@@ -507,9 +640,14 @@ function prepararFormulario(mov) {
   $('f-fecha').value = mov ? mov.fecha : hoyBA();
   $('f-descripcion').value = mov ? mov.descripcion : '';
   llenarSelects();
-  llenarCategorias(mov ? mov.categoria : categoriasDe('gasto')[0]);
-  $('f-medio').value = mov ? mov.medio : 'efectivo';
-  if (mov) $('f-fijo').checked = !!mov.fijo; else fijoPorDefecto();
+  if (mov) {
+    llenarCategorias(mov.categoria);
+    opciones($('f-medio'), estado.datos.medios, mov.medio);
+  } else {
+    opciones($('f-medio'), estado.datos.medios);
+    usarUltimos();
+  }
+  $('f-fijo').checked = !!(mov && mov.fijo);
 
   const link = $('link-comprobante');
   link.replaceChildren();
@@ -524,7 +662,7 @@ function completarConIA(mov) {
   $('f-fecha').value = mov.fecha;
   $('f-descripcion').value = mov.descripcion || '';
   llenarCategorias(mov.categoria);
-  $('f-medio').value = mov.medio;
+  if (estado.datos.medios.includes(mov.medio)) $('f-medio').value = mov.medio;
   $('f-fijo').checked = !!mov.fijo;
 }
 
@@ -611,6 +749,12 @@ async function prepararArchivo(file) {
 
 $('form-mov').addEventListener('submit', (ev) => {
   ev.preventDefault();
+  guardarMovimiento(false);
+});
+$('boton-guardar-otro').addEventListener('click', () => guardarMovimiento(true));
+
+/** otro = true: guarda y deja el formulario listo para el siguiente (misma fecha, tipo y medio). */
+function guardarMovimiento(otro) {
   const monto = parseNumeroAR($('f-monto').value);
   if (!monto || monto <= 0) {
     $('form-error').textContent = 'Escribí un monto válido, por ejemplo 12.500,50';
@@ -631,15 +775,36 @@ $('form-mov').addEventListener('submit', (ev) => {
     medio: $('f-medio').value,
     fijo: tipoElegido() === 'gasto' && $('f-fijo').checked,
   };
-  conBoton($('boton-guardar'), $('form-error'), async () => {
-    $('boton-guardar').textContent = 'Guardando…';
-    const r = await api('guardar', { mov: mov, archivo: estado.archivo });
-    avisarVarios(estado.editando ? '✅ Cambios guardados' : '✅ Movimiento guardado', r.avisos);
-    prepararFormulario(null);
-    mostrarVista('movimientos');
-    await cargarMes(mov.fecha.slice(0, 7));
+  const boton = otro ? $('boton-guardar-otro') : $('boton-guardar');
+  conBoton(boton, $('form-error'), async () => {
+    boton.textContent = 'Guardando…';
+    $('boton-guardar').disabled = true;
+    $('boton-guardar-otro').disabled = true;
+    try {
+      const r = await api('guardar', { mov: mov, archivo: estado.archivo });
+      recordarUltimo(mov);
+      if (otro) {
+        avisarVarios('✅ Guardado. Cargá el siguiente.', r.avisos);
+        prepararFormulario(null);
+        // Mantiene fecha, tipo, categoría y medio: suele ser una tanda del mismo día.
+        document.querySelector('input[name="tipo"][value="' + mov.tipo + '"]').checked = true;
+        $('f-fecha').value = mov.fecha;
+        llenarCategorias(mov.categoria);
+        $('f-medio').value = mov.medio;
+        $('f-monto').focus();
+        cargarMes(mov.fecha.slice(0, 7));
+        return;
+      }
+      avisarVarios(estado.editando ? '✅ Cambios guardados' : '✅ Movimiento guardado', r.avisos);
+      prepararFormulario(null);
+      mostrarVista('movimientos');
+      await cargarMes(mov.fecha.slice(0, 7));
+    } finally {
+      $('boton-guardar').disabled = false;
+      $('boton-guardar-otro').disabled = false;
+    }
   });
-});
+}
 
 $('boton-cancelar').addEventListener('click', () => {
   prepararFormulario(null);
@@ -670,10 +835,10 @@ function itemPago(p, compacto) {
   const item = crear('div', 'item' + (pagado ? ' apagado' : '') + (est.color === 'rojo' ? ' vencido' : ''));
   item.setAttribute('role', 'button');
   item.tabIndex = 0;
-  item.appendChild(crear('span', 'avatar', iconoDe(p.categoria)));
+  item.appendChild(avatar(p.categoria, 'gasto'));
   const info = crear('div', 'info');
   info.appendChild(crear('div', 'titulo', p.nombre));
-  const detalle = [p.categoria];
+  const detalle = [p.repite ? '↻ todos los meses' : 'una sola vez'];
   if (p.factura) detalle.push('📎 factura');
   if (!p.monto) detalle.push('monto a confirmar');
   info.appendChild(crear('div', 'detalle', detalle.join(' · ')));
@@ -731,10 +896,10 @@ function dibujarAPagar() {
   d.fijos.slice().sort((a, b) => a.dia - b.dia).forEach((f) => {
     const item = crear('button', 'item');
     item.type = 'button';
-    item.appendChild(crear('span', 'avatar', iconoDe(f.categoria)));
+    item.appendChild(avatar(f.categoria, 'gasto'));
     const info = crear('div', 'info');
     info.appendChild(crear('div', 'titulo', f.nombre));
-    info.appendChild(crear('div', 'detalle', 'vence el día ' + f.dia + ' · ' + f.medio));
+    info.appendChild(crear('div', 'detalle', '↻ todos los meses, el día ' + f.dia + ' · ' + f.medio));
     item.appendChild(info);
     item.appendChild(crear('span', 'importe', f.monto ? formatoPesos(f.monto) : 'variable'));
     item.addEventListener('click', () => { prepararFijo(f); mostrarVista('fijo'); });
@@ -753,7 +918,7 @@ function abrirPagar(p) {
   $('p-monto').value = montoParaCampo(p.monto);
   $('p-fecha').value = hoyBA();
   llenarSelects();
-  $('p-medio').value = fijo ? fijo.medio : 'transferencia';
+  $('p-medio').value = fijo ? fijo.medio : 'Transferencia';
   $('pagar-error').textContent = '';
   const fac = $('pagar-factura');
   fac.replaceChildren();
@@ -796,9 +961,11 @@ function prepararPago(p, propuesta, archivo) {
   $('g-nombre').value = datos.nombre || '';
   $('g-monto').value = montoParaCampo(datos.monto);
   $('g-vencimiento').value = datos.vencimiento || hoyBA();
-  opciones($('g-categoria'), categoriasDe('gasto'), datos.categoria || 'servicios');
-  opciones($('g-fijo'), [['', 'Ninguno (pago único)']].concat(estado.datos.fijos.map((f) => [f.id, f.nombre])),
-    datos.fijoId || '');
+  opciones($('g-categoria'), categoriasDe('gasto'), datos.categoria || categoriasDe('gasto')[0]);
+  const repite = p ? !!p.repite : !!datos.fijoId;
+  document.querySelector('input[name="repite"][value="' + (repite ? 'si' : 'no') + '"]').checked = true;
+  estado.pagoFijoId = datos.fijoId || '';
+  actualizarAyudaRepite();
   $('pago-error').textContent = '';
   $('boton-despagar').hidden = !(p && p.estado === 'pagado');
   $('boton-borrar-pago').hidden = !(p && p.estado !== 'pagado');
@@ -814,14 +981,22 @@ function prepararPago(p, propuesta, archivo) {
     archivo || (p && p.factura) ? 'Cambiar factura' : 'Adjuntar factura';
 }
 
-// Al elegir un gasto fijo se completan nombre y categoría
-$('g-fijo').addEventListener('change', () => {
-  const f = estado.datos.fijos.find((x) => x.id === $('g-fijo').value);
-  if (!f) return;
-  $('g-nombre').value = f.nombre;
-  opciones($('g-categoria'), categoriasDe('gasto'), f.categoria);
-  if (!parseNumeroAR($('g-monto').value) && f.monto) $('g-monto').value = montoParaCampo(f.monto);
-});
+function repiteElegido() {
+  return document.querySelector('input[name="repite"]:checked').value === 'si';
+}
+
+/** Explica qué pasa con cada opción de "¿Se repite?". */
+function actualizarAyudaRepite() {
+  const venc = $('g-vencimiento').value;
+  const dia = venc ? Number(venc.slice(8)) : null;
+  const fijo = estado.datos.fijos.find((f) => f.id === estado.pagoFijoId);
+  $('g-repite-ayuda').textContent = repiteElegido()
+    ? (fijo ? 'Es tu gasto fijo "' + fijo.nombre + '": vence el día ' + fijo.dia + ' de cada mes.'
+      : 'Se agrega a "Tus gastos fijos"' + (dia ? ' y aparece todos los meses el día ' + dia : '') + '.')
+    : 'Es un pago único: no se repite el mes que viene.';
+}
+document.querySelectorAll('input[name="repite"]').forEach((r) => r.addEventListener('change', actualizarAyudaRepite));
+$('g-vencimiento').addEventListener('change', actualizarAyudaRepite);
 
 $('boton-nuevo-pago').addEventListener('click', () => {
   prepararPago(null);
@@ -895,10 +1070,13 @@ $('form-pago').addEventListener('submit', (ev) => {
     $('pago-error').textContent = 'Elegí la fecha de vencimiento.';
     return;
   }
+  const repetir = repiteElegido();
+  if (estado.pago && estado.pago.repite && !repetir &&
+    !confirm('"' + nombre + '" va a dejar de repetirse: lo saco de tus gastos fijos y no aparece más los meses que vienen. ¿Seguro?')) return;
   const pago = {
     id: estado.pago ? estado.pago.id : undefined,
     nombre: nombre, monto: monto, vencimiento: $('g-vencimiento').value,
-    categoria: $('g-categoria').value, fijoId: $('g-fijo').value,
+    categoria: $('g-categoria').value, repetir: repetir, fijoId: repetir ? estado.pagoFijoId : '',
   };
   conBoton($('boton-guardar-pago'), $('pago-error'), async () => {
     $('boton-guardar-pago').textContent = 'Guardando…';
@@ -939,9 +1117,9 @@ function prepararFijo(f) {
   $('x-nombre').value = f ? f.nombre : '';
   $('x-dia').value = f ? f.dia : '';
   $('x-monto').value = f ? montoParaCampo(f.monto) : '';
-  opciones($('x-categoria'), categoriasDe('gasto'), f ? f.categoria : 'servicios');
+  opciones($('x-categoria'), categoriasDe('gasto'), f ? f.categoria : categoriasDe('gasto')[0]);
   llenarSelects();
-  $('x-medio').value = f ? f.medio : 'transferencia';
+  $('x-medio').value = f ? f.medio : 'Transferencia';
   $('x-claves').value = f ? f.claves : '';
   $('fijo-error').textContent = '';
   $('boton-borrar-fijo').hidden = !f;
@@ -996,6 +1174,40 @@ $('boton-borrar-fijo').addEventListener('click', () => {
 });
 
 // ============================================================
+// Una categoría
+// ============================================================
+
+function abrirCategoria(tipo, nombre) {
+  estado.categoria = { tipo: tipo, nombre: nombre };
+  dibujarCategoria();
+  mostrarVista('categoria');
+}
+
+function dibujarCategoria() {
+  const { tipo, nombre } = estado.categoria;
+  const d = estado.datos;
+  const porCat = tipo === 'ingreso' ? 'ingresosPorCategoria' : 'gastosPorCategoria';
+  const total = d.resumen[porCat][nombre] || 0;
+  const mes = MESES[Number(estado.mes.slice(5)) - 1];
+  $('cat-avatar').replaceChildren(avatar(nombre, tipo));
+  $('cat-titulo').textContent = nombre;
+  $('cat-etiqueta').textContent = (tipo === 'ingreso' ? 'Ingresos de ' : 'Gastos de ') + mes;
+  $('cat-total').textContent = formatoPesos(total);
+  const c = d.comparacion;
+  lineaComparacion($('cat-comparacion'), c ? c.actual[porCat][nombre] || 0 : 0, c ? c.anterior[porCat][nombre] || 0 : 0, tipo);
+
+  const caja = $('cat-presupuesto');
+  caja.replaceChildren();
+  const conf = d.categorias.find((x) => x.tipo === tipo && x.categoria === nombre);
+  caja.hidden = !(tipo === 'gasto' && conf && conf.presupuesto > 0);
+  if (!caja.hidden) {
+    caja.appendChild(filaPresupuesto(conf, total, 'Gastaste ' + formatoPesos(total) + ' de ' + formatoPesos(conf.presupuesto), true));
+  }
+  const movs = d.movimientos.filter((m) => m.tipo === tipo && m.categoria === nombre);
+  dibujarListaMovimientos($('cat-movimientos'), movs, 'No hay movimientos de ' + nombre + ' en ' + nombreMes(estado.mes) + '.', false);
+}
+
+// ============================================================
 // Presupuestos
 // ============================================================
 
@@ -1005,7 +1217,7 @@ function abrirPresupuestos() {
   const gastado = estado.datos.resumen.gastosPorCategoria;
   estado.datos.categorias.filter((c) => c.tipo === 'gasto').forEach((c) => {
     const fila = crear('label', 'fila-presupuesto');
-    fila.appendChild(crear('span', 'emoji', iconoDe(c.categoria)));
+    fila.appendChild(avatar(c.categoria, 'gasto', 'mini'));
     const info = crear('div');
     info.appendChild(crear('div', 'nombre', c.categoria));
     info.appendChild(crear('div', 'detalle', 'Este mes: ' + formatoPesos(gastado[c.categoria] || 0)));

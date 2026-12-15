@@ -290,3 +290,95 @@ input:focus, select:focus { outline: none; border-color: var(--menta); box-shado
 #pagar-detalle { margin: -6px 2px 6px; }
 #pagar-factura { margin: 0 2px 16px; }
 #form-mov { margin-top: 14px; }
+
+/* ============================================================
+   MORLACO 2
+   ============================================================ */
+
+/* Cabecera alineada con el contenido: el botón de salir siempre en el mismo lugar */
+.cabecera {
+  display: grid; grid-template-columns: auto 1fr auto;
+  padding-left: max(14px, calc((100% - 560px) / 2 + 14px));
+  padding-right: max(14px, calc((100% - 560px) / 2 + 14px));
+}
+.selector-mes { justify-self: center; }
+.selector-mes span { min-width: 118px; font-size: .88rem; white-space: nowrap; }
+.selector-mes .icono { width: 32px; height: 32px; }
+#boton-salir { justify-self: end; }
+@media (max-width: 379px) { .logo-texto { display: none; } }
+
+/* En la compu, la barra de abajo del mismo ancho que el contenido */
+@media (min-width: 600px) {
+  .pestanas {
+    left: 50%; right: auto; width: min(532px, 100% - 28px); transform: translateX(-50%);
+    border: 1px solid var(--borde); border-bottom: 0; border-radius: 20px 20px 0 0;
+  }
+}
+
+/* Íconos de categorías (todos de línea, mismo estilo) */
+.avatar svg { width: 21px; height: 21px; color: var(--texto-2); }
+.avatar.ingreso, .mini.ingreso { background: var(--menta-suave); }
+.avatar.ingreso svg, .mini.ingreso svg { color: var(--menta); }
+.mini {
+  width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; flex: none;
+  background: var(--superficie-2); grid-row: 1 / span 2;
+}
+.mini svg { width: 17px; height: 17px; color: var(--texto-2); }
+
+/* Filas de categoría que se pueden tocar */
+button.fila-barra { width: 100%; border: 0; background: none; padding: 0; text-align: left; color: inherit; font: inherit; }
+.fila-barra.tocable { cursor: pointer; border-radius: 10px; }
+.fila-barra.tocable:active { background: var(--superficie-2); }
+.nota { color: var(--texto-2); font-size: .76rem; }
+
+/* Comparación con el mes anterior */
+.variacion {
+  display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px 6px; border-radius: 999px;
+  margin-right: 6px; vertical-align: 1px;
+}
+.variacion.malo { background: var(--rojo-suave); color: var(--rojo); }
+.variacion.bueno { background: var(--menta-suave); color: var(--menta); }
+.variacion.igual { background: var(--superficie-2); color: var(--texto-2); }
+.comparacion { font-size: .82rem; font-weight: 600; margin-top: 8px; text-align: right; }
+.comparacion.malo { color: var(--rojo); }
+.comparacion.bueno { color: var(--menta); }
+.comparacion.igual { color: var(--texto-2); }
+#cat-comparacion { text-align: left; margin-top: 0; }
+.pie-tarjeta { display: flex; justify-content: space-between; gap: 4px 10px; flex-wrap: wrap; }
+
+/* Pantalla de una categoría */
+.titulo-categoria { display: flex; align-items: center; gap: 12px; margin: 6px 2px 14px; }
+.titulo-categoria .titulo-vista { margin: 0; }
+.cat-presupuesto { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--borde); }
+
+/* Movimientos: total de cada día */
+.dia { display: flex; justify-content: space-between; align-items: baseline; }
+.total-dia { font-variant-numeric: tabular-nums; }
+.total-dia.ingreso { color: var(--menta); }
+
+/* Montos con "$" adelante y ejemplo bien tenue */
+.con-pesos { position: relative; display: block; }
+.con-pesos > span {
+  position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+  color: var(--texto-2); font-weight: 600; font-size: 1rem; pointer-events: none;
+}
+.con-pesos input { padding-left: 27px; }
+.con-pesos.grande > span { font-size: 1.6rem; font-weight: 700; left: 14px; }
+.con-pesos.grande input { padding-left: 36px; }
+input::placeholder { color: var(--texto-2); opacity: .45; font-weight: 400; }
+
+/* Cargar */
+.sugerencia { font-size: .84rem; color: var(--menta); font-weight: 600; margin: -6px 2px 0; }
+.casilla { align-items: flex-start; }
+.casilla input { margin-top: 1px; }
+.casilla small { display: block; color: var(--texto-2); font-size: .78rem; font-weight: 400; margin-top: 2px; }
+#boton-guardar-otro { margin-top: -4px; }
+.rotulo { font-size: .84rem; font-weight: 600; color: var(--texto-2); margin: 0 0 6px; }
+.ayuda-repite { margin: 8px 2px 0; }
+
+/* A pagar: las vencidas, bien a la vista */
+.item.vencido { background: var(--rojo-suave); box-shadow: inset 4px 0 0 var(--rojo); }
+.item.vencido .titulo, .item.vencido .importe { color: var(--rojo); }
+.fila-barra.solo-titulo { grid-template-columns: 1fr auto; }
+.fila-barra.solo-titulo .nombre { grid-column: 1; }
+.fila-barra.solo-titulo .pista, .fila-barra.solo-titulo .resto { grid-column: 1 / span 2; }
