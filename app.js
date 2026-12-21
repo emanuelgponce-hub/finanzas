@@ -372,6 +372,7 @@ function mostrarVista(nombre) {
     b.classList.toggle('activa', b.dataset.vista === pestana);
   });
   window.scrollTo(0, 0);
+  ajustarCifras();
 }
 
 document.querySelectorAll('.pestanas button').forEach((b) => {
@@ -504,6 +505,20 @@ $('cuenta-nombre').addEventListener('change', () => {
   else localStorage.removeItem('morlaco_nombre');
   saludar();
 });
+
+/** Achica la letra de los montos medianos que no entran en su tarjeta (celulares angostos o montos muy grandes). */
+function ajustarCifras() {
+  document.querySelectorAll('.cifra-media').forEach((el) => {
+    el.style.fontSize = '';
+    if (!el.clientWidth) return; // está oculta
+    let tam = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && tam > 13) {
+      tam -= 1;
+      el.style.fontSize = tam + 'px';
+    }
+  });
+}
+window.addEventListener('resize', ajustarCifras);
 
 /** Arma la lista de avisos: vencimientos cercanos, presupuestos al límite y el aviso inteligente. */
 function calcularAvisos() {
@@ -656,8 +671,10 @@ function dibujarInicio() {
   $('boton-ver-presupuesto').querySelector('span').textContent = presupuesto ? 'Ver presupuesto completo' : 'Definir presupuesto';
 
   // Saldo del mes
-  $('t-saldo').textContent = formatoPesos(r.saldo);
+  // En la tarjeta chica, sin centavos (el detalle de abajo los mantiene)
+  $('t-saldo').textContent = formatoPesos(Math.round(r.saldo));
   $('t-saldo').className = 'cifra-media' + (r.saldo < 0 ? ' negativo' : '');
+  ajustarCifras();
   const det = $('t-saldo-detalle');
   det.replaceChildren('Ingresos ' + formatoPesos(r.ingresos));
   det.appendChild(crear('br'));
@@ -2157,6 +2174,7 @@ function dibujarMeta() {
     (c.ahorros.length ? '; después del plan, supone que seguís con ' + formatoPesos(c.ahorros[c.ahorros.length - 1]) + ' por mes.' : '.') +
     (ritmo ? ' El ritmo real es el promedio de lo que ahorraste por mes desde ' + nombreMes(c.inicioPlan) + '.' : '');
 
+  ajustarCifras();
   dibujarAhorros();
   dibujarPlanB();
   dibujarApartar();
