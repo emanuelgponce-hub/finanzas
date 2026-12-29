@@ -35,6 +35,7 @@ const estado = {
   pago: null,         // pago que se está pagando o editando
   archivoPago: null,  // factura elegida para un pago
   fijo: null,         // gasto fijo que se está editando
+  prestamo: null,     // préstamo que se está editando
   categoria: null,    // { tipo, nombre } de la pantalla de categoría
   tortaTipo: 'gasto', // qué muestra la torta de Inicio
   avisos: [],         // avisos de la campanita
@@ -356,9 +357,9 @@ function dibujarTodo() {
 }
 
 const VISTAS = ['inicio', 'movimientos', 'cargar', 'apagar', 'pagar', 'pago', 'fijo', 'presupuesto', 'presupuestos',
-  'categoria', 'avisos', 'meta', 'meta-config', 'ahorro'];
+  'categoria', 'avisos', 'meta', 'meta-config', 'ahorro', 'prestamo'];
 const PESTANA_DE = { pagar: 'apagar', pago: 'apagar', fijo: 'apagar', presupuesto: 'inicio', presupuestos: 'inicio',
-  categoria: 'inicio', avisos: 'inicio', 'meta-config': 'meta', ahorro: 'meta' };
+  categoria: 'inicio', avisos: 'inicio', 'meta-config': 'meta', ahorro: 'meta', prestamo: 'apagar' };
 // Pantallas donde se ve el selector de mes
 const CON_MES = ['inicio', 'movimientos', 'apagar', 'categoria', 'presupuesto', 'meta'];
 
@@ -1056,7 +1057,7 @@ function categoriasDe(tipo) {
 
 function llenarSelects() {
   if (!estado.datos) return;
-  ['f-medio', 'p-medio', 'x-medio'].forEach((id) => {
+  ['f-medio', 'p-medio', 'x-medio', 'r-medio'].forEach((id) => {
     if (!$(id).options.length) opciones($(id), estado.datos.medios);
   });
   llenarCategorias();
@@ -1391,12 +1392,14 @@ function dibujarAPagar() {
 
   const lista = $('lista-pagos');
   lista.replaceChildren();
-  if (!pagos.length) {
-    lista.appendChild(crear('p', 'vacio', d.fijos.length
+  const sueltos = pagos.filter((p) => !p.prestamoId); // las cuotas de préstamos van en su sección
+  if (!sueltos.length) {
+    lista.appendChild(crear('p', 'vacio', pagos.length ? 'Fuera de los préstamos, nada para pagar en ' + nombreMes(estado.mes) + '.' : d.fijos.length
       ? 'Nada para pagar en ' + nombreMes(estado.mes) + '.'
       : 'Agregá tus gastos fijos abajo, o subí una factura.'));
   }
-  pagos.forEach((p) => lista.appendChild(itemPago(p, false)));
+  sueltos.forEach((p) => lista.appendChild(itemPago(p, false)));
+  dibujarPrestamos();
 
   const lf = $('lista-fijos');
   lf.replaceChildren();
@@ -1428,7 +1431,9 @@ function abrirPagar(p) {
   $('p-monto').value = montoParaCampo(p.monto);
   $('p-fecha').value = hoyBA();
   llenarSelects();
-  $('p-medio').value = fijo ? fijo.medio : 'Transferencia';
+  const prestamo = p.prestamoId ? estado.datos.prestamos.lista.find((x) => x.id === p.prestamoId) : null;
+  $('p-medio').value = fijo ? fijo.medio : prestamo ? prestamo.medio : 'Transferencia';
+  $('boton-editar-pago').hidden = !!prestamo; // la cuota se edita desde el préstamo
   $('pagar-error').textContent = '';
   const fac = $('pagar-factura');
   fac.replaceChildren();
@@ -1678,6 +1683,181 @@ $('boton-borrar-fijo').addEventListener('click', () => {
   conBoton($('boton-borrar-fijo'), $('fijo-error'), async () => {
     await api('borrarFijo', { id: f.id });
     avisar('🗑️ Gasto fijo borrado');
+    mostrarVista('apagar');
+    await cargarMes(estado.mes);
+  });
+});
+
+// --- Préstamos ---
+
+function dibujarPrestamos() {
+  const d = estado.datos.prestamos || { lista: [], totalMes: 0, proximoFin: null };
+  const activos = d.lista.filter((p) => !p.terminado);
+  const terminados = d.lista.filter((p) => p.terminado);
+
+  $('prestamos-total').hidden = !d.lista.length;
+  $('pr-total-titulo').textContent = 'Cuotas de ' + nombreMesLargo(estado.mes);
+  $('pr-total').textContent = formatoPesos(d.totalMes);
+  const f = d.proximoFin;
+  $('pr-baja').textContent = f
+    ? 'Baja ' + formatoPesos(f.baja) + ' por mes desde ' + nombreMes(f.desde) + ', cuando termina ' + f.nombres.join(' y ') + '.' : '';
+
+  const lista = $('lista-prestamos');
+  lista.replaceChildren();
+  if (!activos.length) {
+    const vacio = crear('div', 'tarjeta lista-tarjeta');
+    vacio.appendChild(crear('p', 'vacio', terminados.length ? 'Terminaste de pagar todos tus préstamos.' : 'Todavía no cargaste préstamos.'));
+    lista.appendChild(vacio);
+  }
+  activos.forEach((p) => lista.appendChild(tarjetaPrestamo(p)));
+
+  $('prestamos-terminados').hidden = !terminados.length;
+  $('pr-terminados-titulo').textContent = 'Terminados (' + terminados.length + ')';
+  $('lista-terminados').replaceChildren(...terminados.map(tarjetaPrestamo));
+  ajustarCifras();
+}
+
+function tarjetaPrestamo(p) {
+  const caja = crear('div', 'tarjeta prestamo');
+  const cab = crear('button', 'prestamo-cabecera');
+  cab.type = 'button';
+  cab.setAttribute('aria-label', 'Editar ' + p.nombre);
+  cab.appendChild(avatar('Préstamos', 'gasto'));
+  const info = crear('div', 'info');
+  info.appendChild(crear('div', 'titulo', p.nombre));
+  info.appendChild(crear('div', 'detalle', [p.entidad, 'día ' + p.dia, p.auto ? 'débito automático' : p.medio].filter(Boolean).join(' · ')));
+  cab.appendChild(info);
+  cab.appendChild(crear('span', 'importe', formatoPesos(p.monto)));
+  cab.addEventListener('click', () => { prepararPrestamo(p); mostrarVista('prestamo'); });
+  caja.appendChild(cab);
+
+  const pista = crear('div', 'pista grande');
+  const relleno = crear('div', 'relleno');
+  relleno.style.width = (p.pagadas / p.total * 100) + '%';
+  pista.appendChild(relleno);
+  caja.appendChild(pista);
+  const [a, m] = p.fin.split('-').map(Number);
+  const pie = crear('div', 'prestamo-pie');
+  pie.appendChild(crear('span', '', p.pagadas + ' de ' + p.total + ' pagadas'));
+  pie.appendChild(crear('span', '', (p.terminado ? 'Terminó en ' : 'Termina en ') + MESES[m - 1] + ' ' + a));
+  caja.appendChild(pie);
+  if (!p.terminado) {
+    caja.appendChild(crear('p', 'prestamo-falta', (p.faltan === 1 ? 'Falta 1 cuota: ' : 'Faltan ' + p.faltan + ' cuotas: ') + formatoPesos(p.faltaPagar)));
+  }
+
+  estado.datos.pagos.filter((x) => x.prestamoId === p.id).forEach((x) => caja.appendChild(filaCuota(x, p)));
+  return caja;
+}
+
+/** Una cuota del mes, con "No se debitó" si ya está pagada o "Ya lo pagué" si está pendiente. */
+function filaCuota(x, p) {
+  const fila = crear('div', 'cuota');
+  const numero = x.nombre.split(' - ').pop().replace(/^c/, 'C');
+  const info = crear('div', 'info');
+  info.appendChild(crear('b', '', numero));
+  const espera = x.estado === 'pendiente' && p.auto && !x.rechazada;
+  const est = estadoVencimiento(x);
+  info.appendChild(x.estado === 'pagado'
+    ? crear('span', 'pastilla menta', (p.auto ? 'debitada ' : 'pagada ') + fechaCorta(x.fechaPago || x.vencimiento))
+    : espera ? crear('span', 'pastilla', 'se debita sola el ' + fechaCorta(x.vencimiento))
+      : crear('span', 'pastilla ' + (x.rechazada ? 'rojo' : est.color), x.rechazada ? 'pendiente · era el ' + fechaCorta(x.vencimiento) : est.texto));
+  fila.appendChild(info);
+  if (x.estado === 'pagado') {
+    const b = crear('button', 'boton-chico', p.auto ? 'No se debitó' : 'No la pagué');
+    b.type = 'button';
+    b.addEventListener('click', async () => {
+      if (!confirm('¿Volver a pendiente la ' + numero.toLowerCase() + ' de "' + p.nombre + '"? Se borra el gasto de ' + formatoPesos(x.monto) + '.')) return;
+      b.disabled = true;
+      try {
+        await api('despagar', { id: x.id });
+        avisar('↩️ La cuota volvió a pendiente');
+        await cargarMes(estado.mes);
+      } catch (e) {
+        avisar('⚠️ ' + e.message);
+        b.disabled = false;
+      }
+    });
+    fila.appendChild(b);
+  } else if (!espera) {
+    const b = crear('button', 'boton-pagar');
+    b.type = 'button';
+    b.appendChild(icono('check'));
+    b.appendChild(document.createTextNode('Ya lo pagué'));
+    b.addEventListener('click', () => abrirPagar(x));
+    fila.appendChild(b);
+  }
+  return fila;
+}
+
+function prestamoAutomatico() {
+  return document.querySelector('input[name="r-auto"]:checked').value === 'si';
+}
+
+function ayudaPrestamo() {
+  $('r-ayuda').textContent = prestamoAutomatico()
+    ? 'Al llegar el día, la cuota se anota sola como gasto pagado.'
+    : 'La cuota queda pendiente y el bot te avisa. La marcás con "Ya lo pagué".';
+}
+document.querySelectorAll('input[name="r-auto"]').forEach((r) => r.addEventListener('change', ayudaPrestamo));
+
+function prepararPrestamo(p) {
+  estado.prestamo = p;
+  $('prestamo-titulo').textContent = p ? 'Editar préstamo' : 'Nuevo préstamo';
+  $('r-nombre').value = p ? p.nombre : '';
+  $('r-entidad').value = p ? p.entidad : '';
+  $('r-numero').value = p ? p.numero : '';
+  $('r-monto').value = p ? montoParaCampo(p.monto) : '';
+  $('r-cuota').value = p ? p.cuotaRef : '';
+  $('r-total').value = p ? p.total : '';
+  $('r-dia').value = p ? p.dia : '';
+  const actual = hoyBA().slice(0, 7);
+  const meses = [];
+  for (let i = 0; i < 13; i++) meses.push(moverMes(actual, i));
+  if (p && !meses.includes(p.mesRef)) meses.unshift(p.mesRef);
+  opciones($('r-mes'), meses.map((m) => [m, capital(nombreMes(m))]), p ? p.mesRef : actual);
+  llenarSelects();
+  $('r-medio').value = p ? p.medio : 'Débito';
+  document.querySelector('input[name="r-auto"][value="' + (!p || p.auto ? 'si' : 'no') + '"]').checked = true;
+  ayudaPrestamo();
+  $('prestamo-error').textContent = '';
+  $('boton-borrar-prestamo').hidden = !p;
+}
+
+$('boton-nuevo-prestamo').addEventListener('click', () => {
+  prepararPrestamo(null);
+  mostrarVista('prestamo');
+});
+
+$('form-prestamo').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const error = $('prestamo-error');
+  const falla = (texto, campo) => { error.textContent = texto; $(campo).focus(); };
+  const entero = (id) => Number($(id).value);
+  const d = {
+    id: estado.prestamo ? estado.prestamo.id : undefined, nombre: $('r-nombre').value.trim(), entidad: $('r-entidad').value.trim(),
+    numero: $('r-numero').value.trim(), monto: parseNumeroAR($('r-monto').value), cuota: entero('r-cuota'), total: entero('r-total'),
+    dia: entero('r-dia'), medio: $('r-medio').value, auto: prestamoAutomatico(), mes: $('r-mes').value,
+  };
+  if (!d.nombre) return falla('Escribí un nombre, por ejemplo Préstamo personal.', 'r-nombre');
+  if (!(d.monto > 0)) return falla('Escribí el monto de la cuota, por ejemplo 81.921,07', 'r-monto');
+  if (!Number.isInteger(d.total) || d.total < 1) return falla('Escribí el total de cuotas.', 'r-total');
+  if (!Number.isInteger(d.cuota) || d.cuota < 1 || d.cuota > d.total) return falla('La cuota actual tiene que estar entre 1 y ' + d.total + '.', 'r-cuota');
+  if (!Number.isInteger(d.dia) || d.dia < 1 || d.dia > 31) return falla('El día de débito tiene que ser del 1 al 31.', 'r-dia');
+  conBoton($('boton-guardar-prestamo'), error, async () => {
+    $('boton-guardar-prestamo').textContent = 'Guardando…';
+    await api('guardarPrestamo', { prestamo: d });
+    avisar(estado.prestamo ? '✅ Préstamo actualizado' : '✅ Préstamo agregado');
+    mostrarVista('apagar');
+    await cargarMes(estado.mes);
+  });
+});
+
+$('boton-borrar-prestamo').addEventListener('click', () => {
+  const p = estado.prestamo;
+  if (!p || !confirm('¿Borrar el préstamo "' + p.nombre + '"? Las cuotas pagadas quedan anotadas en Movimientos.')) return;
+  conBoton($('boton-borrar-prestamo'), $('prestamo-error'), async () => {
+    await api('borrarPrestamo', { id: p.id });
+    avisar('🗑️ Préstamo borrado');
     mostrarVista('apagar');
     await cargarMes(estado.mes);
   });

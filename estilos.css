@@ -563,3 +563,28 @@ input::placeholder { color: var(--texto-2); opacity: .45; font-weight: 400; }
 #pb-motivo { margin: 0 0 14px; }
 #pb-cuentas .cuenta.plan b { color: var(--menta); }
 #pb-cuentas .cuenta.total { margin-top: 6px; }
+
+/* ---------- Préstamos ---------- */
+#prestamos-total { margin-bottom: 12px; }
+.prestamo { padding: 0 0 4px; margin: 0 0 12px; overflow: hidden; }
+.prestamo-cabecera {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 18px 12px;
+  border: 0; background: none; color: var(--texto); text-align: left;
+}
+.prestamo-cabecera:active { background: var(--interno); }
+.prestamo-cabecera .info { flex: 1; min-width: 0; }
+.prestamo-cabecera .titulo { font-weight: 600; line-height: 1.25; }
+.prestamo-cabecera .detalle { color: var(--texto-2); font-size: .8rem; margin-top: 2px; }
+.prestamo > .pista { margin: 0 18px; height: 8px; }
+.prestamo-pie { display: flex; justify-content: space-between; gap: 10px; margin: 7px 18px 0; color: var(--texto-2); font-size: .8rem; }
+.prestamo-falta { margin: 4px 18px 10px; font-size: .86rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cuota { display: flex; align-items: center; gap: 10px; margin: 0 18px; padding: 10px 0; border-top: 1px solid var(--borde); }
+.cuota .info { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: .86rem; }
+.cuota .pastilla, .cuota .boton-pagar { margin-top: 0; }
+.boton-chico {
+  flex: none; border: 1px solid var(--borde); border-radius: 10px; background: var(--interno); color: var(--texto);
+  font-size: .8rem; font-weight: 600; padding: 7px 10px;
+}
+.boton-chico:disabled { opacity: .55; }
+.terminados { margin-top: 4px; }
+.terminados summary { padding: 10px 4px; color: var(--texto-2); font-size: .9rem; font-weight: 600; cursor: pointer; }

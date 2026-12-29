@@ -270,6 +270,18 @@
         <p id="estado-factura" class="estado-ia" role="status"></p>
         <div class="tarjeta lista-tarjeta" id="lista-pagos"></div>
 
+        <div class="titulo-seccion"><h2>Préstamos</h2><button type="button" class="enlace" id="boton-nuevo-prestamo">+ Agregar</button></div>
+        <div class="tarjeta" id="prestamos-total" hidden>
+          <p class="etiqueta" id="pr-total-titulo">Cuotas del mes</p>
+          <p class="cifra-media" id="pr-total">$ 0</p>
+          <p class="mini-detalle" id="pr-baja"></p>
+        </div>
+        <div id="lista-prestamos"></div>
+        <details class="terminados" id="prestamos-terminados" hidden>
+          <summary id="pr-terminados-titulo">Terminados</summary>
+          <div id="lista-terminados"></div>
+        </details>
+
         <div class="titulo-seccion"><h2>Tus gastos fijos</h2><button class="enlace" id="boton-nuevo-fijo">+ Agregar</button></div>
         <p class="ayuda">Se repiten todos los meses: cada mes aparecen solos arriba y el bot te avisa antes de que venzan. También se agregan acá cuando marcás algo como gasto fijo al cargarlo.</p>
         <div class="tarjeta lista-tarjeta" id="lista-fijos"></div>
@@ -353,6 +365,42 @@
           <p id="fijo-error" class="error" role="alert"></p>
           <button type="submit" class="boton primario" id="boton-guardar-fijo">Guardar</button>
           <button type="button" class="boton peligro" id="boton-borrar-fijo" hidden>Borrar gasto fijo</button>
+        </form>
+      </section>
+
+      <!-- ---------- NUEVO / EDITAR PRÉSTAMO ---------- -->
+      <section id="vista-prestamo" class="vista" hidden>
+        <button type="button" class="volver" data-volver="apagar"><svg><use href="#i-izq"/></svg>A pagar</button>
+        <h2 class="titulo-vista" id="prestamo-titulo">Nuevo préstamo</h2>
+        <form id="form-prestamo" class="formulario tarjeta" novalidate>
+          <label>Nombre <input id="r-nombre" maxlength="60" placeholder="Préstamo personal"></label>
+          <div class="fila-campos">
+            <label>Entidad <input id="r-entidad" maxlength="60" placeholder="Banco Nación"></label>
+            <label><span>Número <span class="opcional">(opcional)</span></span> <input id="r-numero" maxlength="40" inputmode="numeric" autocomplete="off"></label>
+          </div>
+          <label>Monto de la cuota
+            <span class="con-pesos grande"><span aria-hidden="true">$</span><input id="r-monto" inputmode="decimal" autocomplete="off" placeholder="0" class="campo-monto"></span>
+          </label>
+          <div class="fila-campos">
+            <label>Cuota actual <input id="r-cuota" type="number" inputmode="numeric" min="1" placeholder="1"></label>
+            <label>Total de cuotas <input id="r-total" type="number" inputmode="numeric" min="1" placeholder="12"></label>
+          </div>
+          <label>¿De qué mes es la cuota actual? <select id="r-mes"></select></label>
+          <div class="fila-campos">
+            <label>Día de débito <input id="r-dia" type="number" inputmode="numeric" min="1" max="31" placeholder="1"></label>
+            <label>Medio de pago <select id="r-medio"></select></label>
+          </div>
+          <div>
+            <p class="rotulo">Débito automático</p>
+            <div class="segmentado">
+              <label><input type="radio" name="r-auto" value="si" checked><span>Sí</span></label>
+              <label><input type="radio" name="r-auto" value="no"><span>No</span></label>
+            </div>
+            <p class="ayuda ayuda-repite" id="r-ayuda"></p>
+          </div>
+          <p id="prestamo-error" class="error" role="alert"></p>
+          <button type="submit" class="boton primario" id="boton-guardar-prestamo">Guardar</button>
+          <button type="button" class="boton peligro" id="boton-borrar-prestamo" hidden>Borrar préstamo</button>
         </form>
       </section>
 
