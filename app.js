@@ -35,6 +35,7 @@ const estado = {
   pago: null,         // pago que se está pagando o editando
   archivoPago: null,  // factura elegida para un pago
   fijo: null,         // gasto fijo que se está editando
+  ingreso: null,      // ingreso esperado que se está editando o cobrando
   prestamo: null,     // préstamo que se está editando
   categoria: null,    // { tipo, nombre } de la pantalla de categoría
   tortaTipo: 'gasto', // qué muestra la torta de Inicio
@@ -357,9 +358,9 @@ function dibujarTodo() {
 }
 
 const VISTAS = ['inicio', 'movimientos', 'cargar', 'apagar', 'pagar', 'pago', 'fijo', 'presupuesto', 'presupuestos',
-  'categoria', 'avisos', 'meta', 'meta-config', 'ahorro', 'prestamo'];
+  'categoria', 'avisos', 'meta', 'meta-config', 'ahorro', 'prestamo', 'ingresos', 'ingreso', 'cobrar'];
 const PESTANA_DE = { pagar: 'apagar', pago: 'apagar', fijo: 'apagar', presupuesto: 'inicio', presupuestos: 'inicio',
-  categoria: 'inicio', avisos: 'inicio', 'meta-config': 'meta', ahorro: 'meta', prestamo: 'apagar' };
+  categoria: 'inicio', avisos: 'inicio', 'meta-config': 'meta', ahorro: 'meta', prestamo: 'apagar', ingresos: 'inicio', ingreso: 'inicio', cobrar: 'inicio' };
 // Pantallas donde se ve el selector de mes
 const CON_MES = ['inicio', 'movimientos', 'apagar', 'categoria', 'presupuesto', 'meta'];
 
@@ -684,6 +685,8 @@ function dibujarInicio() {
     det.appendChild(crear('br'));
     det.appendChild(document.createTextNode('Tras pagar lo pendiente: ' + formatoPesos(r.saldo - r.pendiente)));
   }
+
+  dibujarQueda();
 
   // Contra el mes anterior
   const c = d.comparacion;
@@ -1057,7 +1060,7 @@ function categoriasDe(tipo) {
 
 function llenarSelects() {
   if (!estado.datos) return;
-  ['f-medio', 'p-medio', 'x-medio', 'r-medio'].forEach((id) => {
+  ['f-medio', 'p-medio', 'x-medio', 'r-medio', 'i-medio', 'c-medio'].forEach((id) => {
     if (!$(id).options.length) opciones($(id), estado.datos.medios);
   });
   llenarCategorias();
@@ -1349,6 +1352,7 @@ function itemPago(p, compacto) {
   const detalle = [p.repite ? '↻ todos los meses' : 'una sola vez'];
   if (p.factura) detalle.push('con factura');
   if (!p.monto) detalle.push('monto a confirmar');
+  else if (p.estimado) detalle[0] = '↻ monto estimado';
   info.appendChild(crear('div', 'detalle', detalle.join(' · ')));
   item.appendChild(info);
   const lado = crear('div', 'lado');
@@ -1412,7 +1416,7 @@ function dibujarAPagar() {
     item.appendChild(avatar(f.categoria, 'gasto'));
     const info = crear('div', 'info');
     info.appendChild(crear('div', 'titulo', f.nombre));
-    info.appendChild(crear('div', 'detalle', '↻ todos los meses, el día ' + f.dia + ' · ' + f.medio));
+    info.appendChild(crear('div', 'detalle', '↻ todos los meses, el día ' + f.dia + ' · ' + f.medio + (f.variable ? ' · varía' : '')));
     item.appendChild(info);
     item.appendChild(crear('span', 'importe', f.monto ? formatoPesos(f.monto) : 'variable'));
     item.addEventListener('click', () => { prepararFijo(f); mostrarVista('fijo'); });
@@ -1435,6 +1439,7 @@ function abrirPagar(p) {
   $('p-medio').value = fijo ? fijo.medio : prestamo ? prestamo.medio : 'Transferencia';
   $('boton-editar-pago').hidden = !!prestamo; // la cuota se edita desde el préstamo
   $('pagar-error').textContent = '';
+  $('pagar-estimado').hidden = !p.estimado;
   const fac = $('pagar-factura');
   fac.replaceChildren();
   fac.hidden = !p.factura;
@@ -1636,9 +1641,22 @@ function prepararFijo(f) {
   llenarSelects();
   $('x-medio').value = f ? f.medio : 'Transferencia';
   $('x-claves').value = f ? f.claves : '';
+  document.querySelector('input[name="x-variable"][value="' + (f && f.variable ? 'si' : 'no') + '"]').checked = true;
+  ayudaVariable();
   $('fijo-error').textContent = '';
   $('boton-borrar-fijo').hidden = !f;
 }
+
+function montoVariable() {
+  return document.querySelector('input[name="x-variable"]:checked').value === 'si';
+}
+
+function ayudaVariable() {
+  $('x-ayuda').textContent = montoVariable()
+    ? 'El monto es una estimación. Lo corregís al pagar y el mes que viene se usa ese importe.'
+    : 'Todos los meses se usa el mismo monto.';
+}
+document.querySelectorAll('input[name="x-variable"]').forEach((r) => r.addEventListener('change', ayudaVariable));
 
 $('boton-nuevo-fijo').addEventListener('click', () => {
   prepararFijo(null);
@@ -1667,6 +1685,7 @@ $('form-fijo').addEventListener('submit', (ev) => {
   const fijo = {
     id: estado.fijo ? estado.fijo.id : undefined, nombre: nombre, dia: dia, monto: monto,
     categoria: $('x-categoria').value, medio: $('x-medio').value, claves: $('x-claves').value.trim(),
+    variable: montoVariable(),
   };
   conBoton($('boton-guardar-fijo'), $('fijo-error'), async () => {
     $('boton-guardar-fijo').textContent = 'Guardando…';
@@ -1684,6 +1703,145 @@ $('boton-borrar-fijo').addEventListener('click', () => {
     await api('borrarFijo', { id: f.id });
     avisar('🗑️ Gasto fijo borrado');
     mostrarVista('apagar');
+    await cargarMes(estado.mes);
+  });
+});
+
+// --- Ingresos esperados y "Te queda para gastar" ---
+
+function dibujarQueda() {
+  const q = estado.datos.ingresosEsperados || { lista: [], esperado: 0, aPagar: 0, atrasado: 0, queda: 0 };
+  const hay = q.lista.length > 0;
+  $('t-queda').textContent = hay ? formatoPesos(q.queda) : '—';
+  $('t-queda').className = hay && q.queda < 0 ? 'negativo' : '';
+  $('t-queda-detalle').textContent = hay
+    ? 'Esperás cobrar ' + formatoPesos(q.esperado) + ' · a pagar ' + formatoPesos(q.aPagar)
+    : 'Cargá cuánto esperás cobrar para calcularlo';
+
+  $('ingresos-titulo').textContent = 'Te queda en ' + nombreMesLargo(estado.mes);
+  const cuentas = $('queda-cuentas');
+  cuentas.replaceChildren();
+  const fila = (texto, monto, clase) => {
+    const f = crear('div', 'cuenta' + (clase || ''));
+    f.appendChild(crear('span', '', texto));
+    f.appendChild(crear('b', '', monto));
+    cuentas.appendChild(f);
+  };
+  fila('Ingresos esperados', formatoPesos(q.esperado));
+  fila('A pagar este mes', '− ' + formatoPesos(q.aPagar - q.atrasado));
+  if (q.atrasado) fila('Atrasado de meses anteriores', '− ' + formatoPesos(q.atrasado));
+  fila('Te queda para gastar', formatoPesos(q.queda), ' total' + (q.queda < 0 ? ' negativo' : ''));
+
+  const lista = $('lista-ingresos');
+  lista.replaceChildren();
+  if (!hay) lista.appendChild(crear('p', 'vacio', 'No hay ingresos esperados en ' + nombreMes(estado.mes) + '.'));
+  q.lista.forEach((x) => lista.appendChild(itemIngreso(x)));
+}
+
+function itemIngreso(x) {
+  const listo = !!x.movId || x.recibido >= x.monto;
+  const item = crear('div', 'item');
+  item.setAttribute('role', 'button');
+  item.tabIndex = 0;
+  item.appendChild(avatar(x.categoria, 'ingreso'));
+  const info = crear('div', 'info');
+  info.appendChild(crear('div', 'titulo', x.nombre));
+  info.appendChild(crear('div', 'detalle', x.recibido && !listo ? 'ya cobraste ' + formatoPesos(x.recibido)
+    : x.dia ? 'el día ' + x.dia : 'estimado, sin día fijo'));
+  item.appendChild(info);
+  const lado = crear('div', 'lado');
+  lado.appendChild(crear('div', 'importe', formatoPesos(listo ? x.recibido : x.monto)));
+  if (listo) {
+    lado.appendChild(crear('span', 'pastilla menta', x.fechaCobro ? 'cobrado ' + fechaCorta(x.fechaCobro) : 'cobrado'));
+  } else {
+    const b = crear('button', 'boton-pagar');
+    b.type = 'button';
+    b.appendChild(icono('check'));
+    b.appendChild(document.createTextNode('Ya cobré'));
+    b.addEventListener('click', (ev) => { ev.stopPropagation(); abrirCobro(x); });
+    lado.appendChild(b);
+  }
+  item.appendChild(lado);
+  const abrir = () => { prepararIngreso(x); mostrarVista('ingreso'); };
+  item.addEventListener('click', abrir);
+  item.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target === item) abrir(); });
+  return item;
+}
+
+function prepararIngreso(x) {
+  estado.ingreso = x;
+  $('ingreso-titulo').textContent = x ? 'Editar ingreso esperado' : 'Nuevo ingreso esperado';
+  $('i-nombre').value = x ? x.nombre : '';
+  $('i-monto').value = x ? montoParaCampo(x.monto) : '';
+  $('i-dia').value = x && x.dia ? x.dia : '';
+  opciones($('i-categoria'), categoriasDe('ingreso'), x ? x.categoria : categoriasDe('ingreso')[0]);
+  llenarSelects();
+  $('i-medio').value = x ? x.medio : 'Transferencia';
+  $('ingreso-error').textContent = '';
+  $('boton-borrar-ingreso').hidden = !x;
+}
+
+function abrirCobro(x) {
+  estado.ingreso = x;
+  $('cobrar-titulo').textContent = 'Cobré ' + x.nombre;
+  $('c-monto').value = montoParaCampo(Math.round((x.monto - x.recibido) * 100) / 100);
+  // Si estás mirando otro mes, propone una fecha de ese mes
+  $('c-fecha').value = hoyBA().slice(0, 7) === estado.mes ? hoyBA() : x.fecha || estado.mes + '-01';
+  llenarSelects();
+  $('c-medio').value = x.medio;
+  $('cobrar-error').textContent = '';
+  mostrarVista('cobrar');
+}
+
+$('tarjeta-queda').addEventListener('click', () => mostrarVista('ingresos'));
+$('boton-nuevo-ingreso').addEventListener('click', () => {
+  prepararIngreso(null);
+  mostrarVista('ingreso');
+});
+
+$('form-ingreso').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const error = $('ingreso-error');
+  const falla = (texto, campo) => { error.textContent = texto; $(campo).focus(); };
+  const d = {
+    id: estado.ingreso ? estado.ingreso.id : undefined, nombre: $('i-nombre').value.trim(), monto: parseNumeroAR($('i-monto').value),
+    dia: Number($('i-dia').value) || 0, categoria: $('i-categoria').value, medio: $('i-medio').value,
+  };
+  if (!d.nombre) return falla('Escribí un nombre, por ejemplo Sueldo.', 'i-nombre');
+  if (!(d.monto > 0)) return falla('Escribí cuánto esperás cobrar, por ejemplo 500.000', 'i-monto');
+  if (!Number.isInteger(d.dia) || d.dia < 0 || d.dia > 31) return falla('El día tiene que ser del 1 al 31, o vacío.', 'i-dia');
+  conBoton($('boton-guardar-ingreso'), error, async () => {
+    $('boton-guardar-ingreso').textContent = 'Guardando…';
+    await api('guardarIngreso', { ingreso: d });
+    avisar('✅ Ingreso esperado guardado');
+    mostrarVista('ingresos');
+    await cargarMes(estado.mes);
+  });
+});
+
+$('boton-borrar-ingreso').addEventListener('click', () => {
+  const x = estado.ingreso;
+  if (!x || !confirm('¿Borrar el ingreso esperado "' + x.nombre + '"? Lo que ya cobraste queda en Movimientos.')) return;
+  conBoton($('boton-borrar-ingreso'), $('ingreso-error'), async () => {
+    await api('borrarIngreso', { id: x.id });
+    avisar('🗑️ Ingreso esperado borrado');
+    mostrarVista('ingresos');
+    await cargarMes(estado.mes);
+  });
+});
+
+$('form-cobrar').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const monto = parseNumeroAR($('c-monto').value);
+  if (!(monto > 0)) {
+    $('cobrar-error').textContent = 'Escribí cuánto cobraste, por ejemplo 500.000';
+    $('c-monto').focus();
+    return;
+  }
+  conBoton($('boton-confirmar-cobro'), $('cobrar-error'), async () => {
+    await api('confirmarIngreso', { id: estado.ingreso.id, mes: estado.mes, monto: monto, fecha: $('c-fecha').value, medio: $('c-medio').value });
+    avisar('✅ Ingreso sumado a tu saldo');
+    mostrarVista('ingresos');
     await cargarMes(estado.mes);
   });
 });

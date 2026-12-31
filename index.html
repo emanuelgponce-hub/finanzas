@@ -166,6 +166,15 @@
           </div>
         </div>
 
+        <button type="button" class="tarjeta queda" id="tarjeta-queda">
+          <span class="queda-textos">
+            <span class="etiqueta">Te queda para gastar este mes</span>
+            <b id="t-queda">$ 0</b>
+            <span class="mini-detalle" id="t-queda-detalle"></span>
+          </span>
+          <svg><use href="#i-flecha"/></svg>
+        </button>
+
         <div class="tarjeta aviso-inteligente" id="aviso-inteligente" hidden>
           <span class="aviso-icono"><svg><use href="#i-alerta"/></svg></span>
           <div>
@@ -301,6 +310,7 @@
             <label>Fecha de pago <input id="p-fecha" type="date"></label>
             <label>Medio de pago <select id="p-medio"></select></label>
           </div>
+          <p class="ayuda" id="pagar-estimado" hidden>El monto es una estimación: poné lo que pagaste. El mes que viene se usa ese importe.</p>
           <p id="pagar-error" class="error" role="alert"></p>
           <button type="submit" class="boton primario" id="boton-confirmar-pago"><svg><use href="#i-check"/></svg><span>Confirmar pago</span></button>
           <button type="button" class="boton secundario" id="boton-editar-pago">Editar o borrar este pago</button>
@@ -361,10 +371,65 @@
           <label><span>Palabras para reconocer la factura <span class="opcional">(opcional)</span></span>
             <input id="x-claves" maxlength="200" placeholder="edenor, luz">
           </label>
-          <p class="ayuda">Si el monto cambia cada mes, dejalo vacío: lo completa la factura.</p>
+          <div>
+            <p class="rotulo">¿El monto cambia cada mes?</p>
+            <div class="segmentado">
+              <label><input type="radio" name="x-variable" value="no" checked><span>No, es fijo</span></label>
+              <label><input type="radio" name="x-variable" value="si"><span>Sí, varía</span></label>
+            </div>
+            <p class="ayuda ayuda-repite" id="x-ayuda"></p>
+          </div>
           <p id="fijo-error" class="error" role="alert"></p>
           <button type="submit" class="boton primario" id="boton-guardar-fijo">Guardar</button>
           <button type="button" class="boton peligro" id="boton-borrar-fijo" hidden>Borrar gasto fijo</button>
+        </form>
+      </section>
+
+      <!-- ---------- INGRESOS ESPERADOS ---------- -->
+      <section id="vista-ingresos" class="vista" hidden>
+        <button type="button" class="volver" data-volver="inicio"><svg><use href="#i-izq"/></svg>Inicio</button>
+        <h2 class="titulo-vista" id="ingresos-titulo">Te queda para gastar</h2>
+        <div class="tarjeta">
+          <div class="cuentas" id="queda-cuentas"></div>
+          <p class="ayuda queda-ayuda">No descuenta lo que gastás día a día, como supermercado, nafta o salidas.</p>
+        </div>
+        <div class="titulo-seccion"><h2>Ingresos esperados</h2><button type="button" class="enlace" id="boton-nuevo-ingreso">+ Agregar</button></div>
+        <div id="lista-ingresos" class="tarjeta lista-tarjeta"></div>
+        <p class="ayuda">Se suman a tu saldo recién cuando tocás "Ya cobré".</p>
+      </section>
+
+      <section id="vista-ingreso" class="vista" hidden>
+        <button type="button" class="volver" data-volver="ingresos"><svg><use href="#i-izq"/></svg>Ingresos esperados</button>
+        <h2 class="titulo-vista" id="ingreso-titulo">Nuevo ingreso esperado</h2>
+        <form id="form-ingreso" class="formulario tarjeta" novalidate>
+          <label>Nombre <input id="i-nombre" maxlength="60" placeholder="Sueldo"></label>
+          <label>Cuánto esperás cobrar por mes
+            <span class="con-pesos grande"><span aria-hidden="true">$</span><input id="i-monto" inputmode="decimal" autocomplete="off" placeholder="0" class="campo-monto"></span>
+          </label>
+          <div class="fila-campos">
+            <label>Día de cobro <input id="i-dia" type="number" inputmode="numeric" min="1" max="31" placeholder="opcional"></label>
+            <label>Medio <select id="i-medio"></select></label>
+          </div>
+          <label>Categoría <select id="i-categoria"></select></label>
+          <p id="ingreso-error" class="error" role="alert"></p>
+          <button type="submit" class="boton primario" id="boton-guardar-ingreso">Guardar</button>
+          <button type="button" class="boton peligro" id="boton-borrar-ingreso" hidden>Borrar ingreso esperado</button>
+        </form>
+      </section>
+
+      <section id="vista-cobrar" class="vista" hidden>
+        <button type="button" class="volver" data-volver="ingresos"><svg><use href="#i-izq"/></svg>Ingresos esperados</button>
+        <h2 class="titulo-vista" id="cobrar-titulo">Ya cobré</h2>
+        <form id="form-cobrar" class="formulario tarjeta" novalidate>
+          <label>Monto que cobraste
+            <span class="con-pesos grande"><span aria-hidden="true">$</span><input id="c-monto" inputmode="decimal" autocomplete="off" placeholder="0" class="campo-monto"></span>
+          </label>
+          <div class="fila-campos">
+            <label>Fecha <input id="c-fecha" type="date"></label>
+            <label>Medio <select id="c-medio"></select></label>
+          </div>
+          <p id="cobrar-error" class="error" role="alert"></p>
+          <button type="submit" class="boton primario" id="boton-confirmar-cobro">Confirmar cobro</button>
         </form>
       </section>
 
